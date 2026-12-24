@@ -7,10 +7,9 @@
 > `parti render` before running anything with `--yes`. There is no
 > warranty (see [LICENSE](LICENSE)).
 
-Declarative disk partitioning for GNU Guix System, in the spirit of
-[disko](https://github.com/nix-community/disko) for NixOS.
+Parti is [disco][https://github.com/nix-community/disko] for Guix! Declarative disk partitioning for GNU Guix System.
 
-You describe the disks of a machine in a Scheme file: partition table,
+Disks of a machine are described in a Scheme file: partition table,
 partitions, LUKS, LVM, file systems, btrfs subvolumes, swap, the EFI system
 partition. From that one description `parti` will
 
@@ -37,9 +36,9 @@ and the command line are covered by tests that need no disks (see
 it with real Guix records. **It has not been run against a real disk or VM
 yet.** Read the output of `parti render` before you run `format`.
 
-## Not the same as Guix's image tooling
+## Difference to Guix's image tooling
 
-Guix already has declarative partitioning, but for building image files:
+Guix has declarative partitioning, but for building image files:
 the `image` and `partition` records used by `guix system image` (see
 [image Reference](https://guix.gnu.org/manual/devel/en/guix.html#image-Reference)
 and
