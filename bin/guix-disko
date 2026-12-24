@@ -1,0 +1,10 @@
+#!/bin/sh
+# -*- scheme -*-
+# Runs with plain Guile 3; the (guix-disko ...) modules live one level up.
+dir=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+exec guile --no-auto-compile -L "$dir" -s "$0" "$@"
+!#
+
+(use-modules (guix-disko cli))
+
+(exit (main (cdr (command-line))))
