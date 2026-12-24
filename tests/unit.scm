@@ -1,4 +1,4 @@
-;;; Unit tests; run with: guile --no-auto-compile -L . tests/unit.scm
+;;; Unit tests; run with: guile --no-auto-compile -L modules tests/unit.scm
 ;;; SPDX-License-Identifier: MIT
 
 (use-modules (parti dsl)
@@ -33,6 +33,7 @@
                 (('comment _) '())
                 (('run argv ...) (list argv))
                 (('try argv ...) (list argv))
+                (('fail-if test _) (list test))
                 (((or 'unless-ok 'if-ok) test inner)
                  (all-commands (list inner))))
               plan))
@@ -253,6 +254,18 @@
       (execute-plan '((run "ok") (run "fail") (run "never"))
                     #:runner runner #:log (%make-void-port "w")))
     (test-equal "nothing runs after the failure" '(("ok") ("fail")) (recorded)))
+  (let-values (((runner recorded) (make-recording-runner)))
+    (test-disko-error "fail-if stops when its test succeeds" "^cow-store"
+      (execute-plan '((fail-if ("findmnt" "x") "cow-store is active") (run "never"))
+                    #:runner runner #:log (%make-void-port "w")))
+    (test-equal "and runs nothing after it" '(("findmnt" "x")) (recorded)))
+  (let-values (((runner recorded)
+                (make-recording-runner (lambda (argv)
+                                         (if (equal? (car argv) "findmnt") 1 0)))))
+    (execute-plan '((fail-if ("findmnt" "x") "no") (run "next"))
+                  #:runner runner #:log (%make-void-port "w"))
+    (test-equal "fail-if goes on when its test fails" '(("findmnt" "x") ("next"))
+      (recorded)))
   (let-values (((runner recorded) (make-recording-runner (const 1))))
     (execute-plan '((try "swapon" "/dev/x")) #:runner runner
                   #:log (%make-void-port "w"))

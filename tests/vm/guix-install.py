@@ -147,7 +147,7 @@ class QMP:
 
 
 class VM:
-    def __init__(self, workdir, name, firmware, disk, cdroms=(), memory=6144):
+    def __init__(self, workdir, name, firmware, disk, cdroms=(), memory=4096):
         self.dir = workdir
         self.serial_path = os.path.join(workdir, f"{name}.serial")
         self.qmp_path = os.path.join(workdir, f"{name}.qmp")
@@ -306,7 +306,7 @@ def install(args, scenario, spec, workdir):
         t0 = time.time()
         status, out = sh.run(
             f"guix shell {tools} -- /payload/parti/bin/parti install --yes "
-            "-L /payload/parti /tmp/disk.scm /tmp/config.scm 2>&1 | tail -40; "
+            "-L /payload/parti/modules /tmp/disk.scm /tmp/config.scm 2>&1 | tail -40; "
             "exit_status=${PIPESTATUS[0]}; (exit $exit_status)",
             timeout=args.install_timeout, check=False)
         log(f"{scenario}: parti install exited with {status} after {int(time.time() - t0)} s")
@@ -317,15 +317,20 @@ def install(args, scenario, spec, workdir):
         # Leave the disk clean the way a user would before rebooting.
         # /tmp is hidden by cow-store now; use the copy install made.
         sh.run("cp /mnt/etc/disk.scm /root/disk.scm")
-        sh.run(f"guix shell {tools} -- /payload/parti/bin/parti unmount /root/disk.scm",
-               timeout=600)
-        # unmount released everything, including cow-store's /tmp.
-        sh.run("! findmnt /mnt >/dev/null && ! findmnt -n -o SOURCE /tmp | grep -q vda && "
-               "! swapon --noheadings --show=NAME | grep -q vda && "
-               "! dmsetup ls | grep -qv 'No devices found'")
+        # cow-store keeps the target busy until reboot; unmount must say so
+        # instead of failing halfway.
+        status, out = sh.run(f"guix shell {tools} -- /payload/parti/bin/parti unmount "
+                             "/root/disk.scm 2>&1", timeout=600, check=False)
+        if status != 1 or "reboot instead" not in out:
+            raise AssertionError(f"parti unmount under cow-store: status {status}:\n{out}")
+        sh.run("findmnt /mnt >/dev/null")
+        # Shut down like a user would before booting the new system.
         sh.run("sync")
-        vm.qmp.cmd("quit")
-        vm.wait(60)
+        vm.serial.send("/run/current-system/profile/sbin/halt\r")
+        try:
+            vm.wait(180)
+        except subprocess.TimeoutExpired:
+            log(f"{scenario}: installer did not halt; quitting QEMU after sync")
     finally:
         vm.kill()
     return disk, firmware

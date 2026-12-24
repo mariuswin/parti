@@ -231,10 +231,15 @@ and enables swap."
   "Return the plan that unmounts ROOT, disables swap, deactivates volume
 groups and closes LUKS volumes, inner layers first."
   (append
-   ;; After 'install' on the Guix installation image, cow-store keeps
-   ;; ROOT/tmp bind-mounted on /tmp and the store redirected to ROOT.
-   (list `(if-ok ("herd" "status" "cow-store")
-                 (run "herd" "stop" "cow-store")))
+   ;; After 'install' on the Guix installation image, cow-store has moved an
+   ;; overlay onto /gnu/store whose writes go to ROOT, and bind-mounted
+   ;; ROOT/tmp on /tmp.  Stopping cow-store leaves both in place (the live
+   ;; system keeps using them), so ROOT stays busy until reboot.
+   (list `(fail-if ("findmnt" "--noheadings" "--output" "TARGET"
+                    "--types" "overlay" "--mountpoint" "/gnu/store")
+                   "cow-store is active: the store and /tmp of the live system \
+live on the target until reboot, so it cannot be unmounted now; reboot \
+instead"))
    (map (lambda (fs) `(try "swapoff" ,(fs-device fs))) (layout-swaps layout))
    (list `(if-ok ("mountpoint" "-q" ,root)
                  (run "umount" "--recursive" ,root)))

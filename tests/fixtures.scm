@@ -1,5 +1,5 @@
 ;;; Golden-file tests: render every example and compare with tests/fixtures/.
-;;; Run with: guile --no-auto-compile -L . tests/fixtures.scm
+;;; Run with: guile --no-auto-compile -L modules tests/fixtures.scm
 ;;; Set PARTI_UPDATE_FIXTURES=1 to rewrite the fixtures after a
 ;;; deliberate change, then review the diff.
 ;;; SPDX-License-Identifier: MIT

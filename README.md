@@ -30,11 +30,13 @@ except the LUKS passphrase.
 
 ## Status
 
-Experimental, version 0.1.0. The DSL, the plans, the generated configuration
-and the command line are covered by tests that need no disks (see
-[Testing](#testing)). The generated configuration is checked by evaluating
-it with real Guix records. **It has not been run against a real disk or VM
-yet.** Read the output of `parti render` before you run `format`.
+Experimental, version 0.1.0. Besides unit and golden-file tests, parti is
+tested in virtual machines (see [Testing](#testing)): destroy, format,
+mount and unmount on virtual disks for six layouts, and complete installs
+from the official Guix 1.5.0 installation image that are then booted, for
+UEFI with LUKS and btrfs subvolumes, UEFI with LVM on LUKS, BIOS with
+msdos and BIOS with GPT. It has not been used on real hardware yet. Read the
+output of `parti render` before you run `format`.
 
 ## Difference to Guix's image tooling
 
@@ -110,7 +112,8 @@ Then:
 ```
 
 Write `/mnt/etc/config.scm` with those fields (see below), then install the
-way the Guix manual describes:
+way the Guix manual describes. Keep `config.scm` out of `/tmp`: cow-store
+bind-mounts `/mnt/tmp` over `/tmp`.
 
 ```sh
 herd start cow-store /mnt
@@ -128,10 +131,15 @@ included:
 ./bin/parti install --yes disk.scm config.scm
 ```
 
-`install` runs `herd start cow-store ROOT` when the cow-store service exists
-(it does on the installation image). It does not copy `config.scm` into the
-new system; put it into `/mnt/etc/` yourself so that
-`guix system reconfigure` finds it later.
+`install` copies the configuration and the disk file to `ROOT/etc/` (so
+`guix system reconfigure` finds them later; the configuration may load the
+disk file from next to itself, see below), runs `herd start cow-store ROOT`
+when the cow-store service exists (it does on the installation image), and
+then `guix system init ROOT/etc/config.scm ROOT`.
+
+After an install on the installation image, reboot. cow-store keeps the
+live system's store and `/tmp` on the target until then, so `parti
+unmount` refuses with a message instead of failing halfway.
 
 More layouts are in [`examples/`](examples/): LVM on LUKS, legacy BIOS
 with msdos, and two disks with an LVM data disk.
@@ -163,7 +171,8 @@ with msdos, and two disks with an LVM data disk.
          (mount-point "/home")
          (device "/dev/mapper/cryptroot")
          (type "btrfs")
-         (options "subvol=@home,compress=zstd,noatime")
+         (flags '(no-atime))
+         (options "subvol=@home,compress=zstd")
          (dependencies mapped-devices))
         (file-system
          (mount-point "/boot/efi")
@@ -199,9 +208,12 @@ only source of truth:
   (swap-devices (disks-swap-devices disks)))
 ```
 
-This needs the parti checkout on the load path whenever the system is
-built: `guix system init -L /path/to/parti config.scm /mnt`, later
-`guix system reconfigure -L /path/to/parti /etc/config.scm`.
+This needs parti's `modules` directory on the load path whenever the
+system is built: `guix system init -L /path/to/parti/modules config.scm
+/mnt`, later `guix system reconfigure -L /path/to/parti/modules
+/etc/config.scm`. (Point `-L` at `modules`, not at the checkout: when a
+configuration fails to load, Guix loads every `.scm` file on the load path
+while looking for hints, tests and examples included.)
 `parti install -L DIR` passes `-L DIR` on to `guix system init`.
 [`examples/system/config.scm`](examples/system/config.scm) is a complete
 example.
@@ -224,6 +236,13 @@ example.
   On Guix System the kernel is in `/gnu/store` on the root file system, so
   GRUB itself has to unlock an encrypted root, and GRUB cannot open LUKS2
   volumes that use argon2. Override with `luks-format-options`.
+- Mount options are written the way mount(8) takes them. Guix mounts with
+  mount(2), so in the generated configuration generic options go into
+  `flags` (`noatime` becomes `no-atime`; likewise `ro`, `nosuid`, `nodev`,
+  `noexec`, `nodiratime`, `strictatime`, `lazytime`), `nofail` becomes
+  `(mount-may-fail? #t)`, `noauto` becomes `(mount? #f)`, `rw` and
+  `relatime` are dropped, and only the rest ends up in `options`. Generic
+  options Guix cannot express (`sync`, `user`, ...) are rejected.
 - Without a `passphrase-file`, cryptsetup asks for the passphrase on the
   terminal (twice when formatting, once when opening). With one, the file's
   whole content is the passphrase, so write it without a trailing newline:
@@ -319,7 +338,8 @@ parti install   --yes | --dry-run [--root=DIR] [-L DIR]    DISK-FILE CONFIG-FILE
   groups, mounts everything under `--root` (default `/mnt`), parents first,
   skipping mount points that are already mounted, and enables swap.
 - `unmount` disables swap, unmounts `--root` recursively, deactivates volume
-  groups and closes LUKS volumes.
+  groups and closes LUKS volumes. Running `mount` or `unmount` twice is
+  harmless. It refuses while cow-store is active (see above).
 
 The commands need, from Guix: `parted` (includes `partprobe`),
 `util-linux`, `cryptsetup`, `lvm2` (includes `dmsetup`), `mdadm` (only to
@@ -358,13 +378,42 @@ make check-guix   # evaluate generated config with real Guix records
 
 On Guix: `guix shell guile shellcheck make -- make check`. On Nix:
 `nix develop -c make check`, `nix develop .#guix -c make check-guix`, or
-`nix flake check`.
+`nix flake check` (which includes the disk VM tests below).
+
+### Virtual machine tests
+
+Two sets, both needing KVM:
+
+- **Disk operations** (`tests/vm/nixos.nix`, NixOS test framework, offline,
+  run by `nix flake check` or one at a time with
+  `nix build .#checks.x86_64-linux.vm-luks-btrfs -L`). Each scenario gets a
+  VM with blank virtual disks and runs, against `tests/vm/disks/*.scm`:
+  refusal without `--yes`, dry run, format, mount, mount again, data
+  surviving unmount and mount, unmount twice, destroy of a mounted stack,
+  destroy of a clean disk, and `run --mode destroy,format,mount` over a live
+  stack. Results are checked with `findmnt`, `swapon`, `blkid`, `sfdisk`,
+  `cryptsetup luksDump`, `lvs`/`pvs` and `btrfs subvolume list` against
+  expectations written into the test. Scenarios: `vm-luks-btrfs`,
+  `vm-lvm-on-luks`, `vm-bios-ext4`, `vm-gpt-bios`, `vm-two-disks`, and
+  `vm-destroy` (leftover md RAID1 and LVM spanning two disks, the disk
+  holding the running root, `format --destroy` over an open stack).
+- **Install and boot** (`tests/vm/guix-install.sh [SCENARIO...]`, needs
+  network for substitutes, about 5 minutes per scenario after the 1.2 GB
+  image download). It boots the official Guix 1.5.0 installation image in
+  QEMU, gets a root shell on the serial port by typing on the installer's
+  tty3, mounts a CD carrying this checkout, and follows the Quick start:
+  `guix shell ... -- parti install --yes ...`. Then it boots the installed
+  disk on its own, answers the LUKS passphrase prompts of GRUB and the
+  initrd, logs in as root and checks mounts, subvolumes, swap and
+  `/etc/config.scm`. Scenarios in `tests/vm/guix/`: `efi-luks-btrfs`
+  and `efi-lvm-on-luks` (configuration through `(parti guix)`),
+  `bios-msdos` (configuration pasted from `parti os-config`) and
+  `bios-gpt`. Serial transcripts are kept in `~/.cache/parti-vm/runs/`.
 
 ## Not done yet
 
-- A test that runs `destroy`, `format`, `mount` and `install` on loop
-  devices or in a VM, and a boot test of the result. The destroy logic is
-  only tested against stubs so far.
+- Use on real hardware; NVMe device names and `/dev/disk/by-id` paths are
+  only covered by unit tests.
 - ZFS, mdraid, tmpfs, msdos extended partitions, volume groups spanning
   several disks, LUKS inside a logical volume, percentage sizes.
 - Hibernation (`resume=`), key files in the initrd, TPM unlocking.

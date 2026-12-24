@@ -11,6 +11,7 @@
 ;;;   (unless-ok (CMD ARG ...) STEP)   run STEP only when the test fails
 ;;;   (if-ok (CMD ARG ...) STEP)       run STEP only when the test succeeds
 ;;;   (try CMD ARG ...)                run, ignoring failure
+;;;   (fail-if (CMD ARG ...) MESSAGE)  stop with MESSAGE when the test succeeds
 ;;;   (destroy-disks DEVICE ...)       tear down whatever is on the DEVICEs
 ;;;                                    now (see %destroy-function)
 
@@ -106,6 +107,10 @@ parti_destroy() {
      (string-join (cons "parti_destroy" (map shell-quote devices)) " "))
     (('unless-ok (test ...) inner)
      (string-append (argv->shell test) " || " (step->shell inner)))
+    (('fail-if (test ...) message)
+     (string-append "if " (argv->shell test) "; then echo "
+                    (shell-quote (string-append "parti: " message))
+                    " >&2; exit 1; fi"))
     (('if-ok (test ...) inner)
      (string-append "if " (argv->shell test) "; then "
                     (step->shell inner) "; fi"))))
@@ -169,5 +174,6 @@ disko-error at the first command that fails."
        (format log "+ ~a || true~%" (argv->shell argv))
        (runner argv))
       (('unless-ok (t ...) inner) (unless (test t) (exec inner)))
+      (('fail-if (t ...) message) (when (test t) (disko-error "~a" message)))
       (('if-ok (t ...) inner) (when (test t) (exec inner)))))
   (for-each exec plan))

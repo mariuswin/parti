@@ -13,7 +13,7 @@
 ;;;     (file-systems (append (disks-file-systems disks) %base-file-systems))
 ;;;     (swap-devices (disks-swap-devices disks)))
 ;;;
-;;; and run 'guix system -L /path/to/parti ...'.  This module needs Guix;
+;;; and run 'guix system -L /path/to/parti/modules ...'.  This module needs Guix;
 ;;; everything else in parti runs on plain Guile.
 
 (define-module (parti guix)

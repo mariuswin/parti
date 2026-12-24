@@ -1,7 +1,7 @@
 GUILE ?= guile
 GUIX ?= guix
 SHELLCHECK ?= shellcheck
-RUN = $(GUILE) --no-auto-compile -L .
+RUN = $(GUILE) --no-auto-compile -L modules
 
 .PHONY: check unit fixtures destroy shellcheck check-guix update-fixtures
 
@@ -23,7 +23,7 @@ shellcheck:
 ## Evaluate the generated configuration against real Guix records
 ## (needs the guix command, not the daemon).
 check-guix:
-	$(GUIX) repl -L . -- tests/guix.scm
+	$(GUIX) repl -L modules -- tests/guix.scm
 
 update-fixtures:
 	PARTI_UPDATE_FIXTURES=1 $(RUN) tests/fixtures.scm

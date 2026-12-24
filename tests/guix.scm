@@ -1,5 +1,5 @@
 ;;; Integration test against real Guix records (no daemon needed):
-;;;   guix repl -L . -- tests/guix.scm
+;;;   guix repl -L modules -- tests/guix.scm
 ;;; For every example, the os-config fixture text is spliced into an
 ;;; operating-system declaration and evaluated; then the same layout goes
 ;;; through the (parti guix) API.

@@ -168,7 +168,7 @@ let
         boot.swraid.mdadmConf = "PROGRAM ${pkgs.coreutils}/bin/true";
         environment.systemPackages = tools ++ [
           (pkgs.writeShellScriptBin "parti" ''
-            exec ${pkgs.guile}/bin/guile --no-auto-compile -L ${src} -s ${src}/bin/parti "$@"
+            exec ${pkgs.guile}/bin/guile --no-auto-compile -L ${src}/modules -s ${src}/bin/parti "$@"
           '')
         ];
       };
