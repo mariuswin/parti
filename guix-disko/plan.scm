@@ -11,6 +11,8 @@
 ;;;   (unless-ok (CMD ARG ...) STEP)   run STEP only when the test fails
 ;;;   (if-ok (CMD ARG ...) STEP)       run STEP only when the test succeeds
 ;;;   (try CMD ARG ...)                run, ignoring failure
+;;;   (destroy-disk DEVICE)            tear down whatever is on DEVICE now
+;;;                                    (see %destroy-function)
 
 (define-module (guix-disko plan)
   #:use-module (guix-disko dsl)
@@ -22,7 +24,9 @@
             render-plan
             execute-plan
             system-runner
-            make-recording-runner))
+            make-recording-runner
+            %destroy-function
+            destroy-disk-argv))
 
 (define safe-rx (make-regexp "^[A-Za-z0-9_@%+=:,./-]+$"))
 
@@ -37,12 +41,65 @@
 (define (argv->shell argv)
   (string-join (map shell-quote argv) " "))
 
+;; Shell function behind the 'destroy-disk' step.  Unlike the other steps it
+;; looks at the current state of the disk instead of the disk description:
+;; it unmounts every file system on the disk or on anything stacked on it
+;; (deepest first), disables swap, then, children first, closes LUKS
+;; mappings, removes LVM and other device-mapper devices, stops md RAID
+;; arrays, and wipes the signatures of every partition and of the disk.
+;; It refuses to touch a disk that holds the running root file system.
+(define %destroy-function "\
+guix_disko_destroy() {
+  disk=$1
+  devices=$(lsblk --noheadings --raw --paths --output NAME \"$disk\" | awk '!seen[$0]++')
+  children_first=$(printf '%s\\n' \"$devices\" | sed -n '1!G;h;$p')
+  mounts=$(for dev in $devices; do
+             findmnt --noheadings --list --output TARGET --source \"$dev\" || true
+           done | sort -r -u)
+  if printf '%s\\n' \"$mounts\" | grep -qxF /; then
+    echo \"guix-disko: refusing to destroy $disk: it holds the running root file system\" >&2
+    return 1
+  fi
+  printf '%s\\n' \"$mounts\" | while IFS= read -r target; do
+    if [ -n \"$target\" ]; then umount \"$target\"; fi
+  done
+  swaps=$(swapon --noheadings --raw --show=NAME || true)
+  if [ -n \"$swaps\" ]; then
+    for dev in $children_first; do
+      real=$(readlink -f \"$dev\" 2>/dev/null || echo \"$dev\")
+      if printf '%s\\n' \"$swaps\" | grep -qxF -e \"$dev\" -e \"$real\"; then
+        swapoff \"$dev\"
+      fi
+    done
+  fi
+  for dev in $children_first; do
+    type=$(lsblk --noheadings --nodeps --raw --output TYPE \"$dev\" 2>/dev/null) || continue
+    case $type in
+      crypt) cryptsetup close \"${dev#/dev/mapper/}\" ;;
+      lvm|dm) dmsetup remove \"$dev\" ;;
+      raid*) mdadm --stop \"$dev\" ;;
+      part|disk|loop) wipefs --all --force \"$dev\" ;;
+    esac
+  done
+  partprobe \"$disk\"
+  udevadm settle
+}")
+
+(define (destroy-disk-argv device)
+  "Return the command that runs the destroy-disk step for DEVICE."
+  (list "sh" "-c"
+        (string-append "set -eu\n" %destroy-function
+                       "\nguix_disko_destroy \"$1\"\n")
+        "guix-disko-destroy" device))
+
 (define (step->shell step)
   "Return STEP as one line of shell."
   (match step
     (('comment text) (string-append "# " text))
     (('run argv ...) (argv->shell argv))
     (('try argv ...) (string-append (argv->shell argv) " || true"))
+    (('destroy-disk device) (string-append "guix_disko_destroy "
+                                           (shell-quote device)))
     (('unless-ok (test ...) inner)
      (string-append (argv->shell test) " || " (step->shell inner)))
     (('if-ok (test ...) inner)
@@ -55,6 +112,8 @@
   (when title
     (format port "# ~a~%" title))
   (format port "set -eu~%")
+  (when (any (lambda (step) (eq? (car step) 'destroy-disk)) plan)
+    (format port "~%~a~%" %destroy-function))
   (for-each (lambda (step)
               (when (eq? (car step) 'comment)
                 (newline port))
@@ -96,6 +155,12 @@ disko-error at the first command that fails."
     (match step
       (('comment text) (format log "# ~a~%" text))
       (('run argv ...) (run argv))
+      (('destroy-disk device)
+       (format log "+ guix_disko_destroy ~a~%" (shell-quote device))
+       (let ((status (runner (destroy-disk-argv device))))
+         (unless (zero? status)
+           (disko-error "destroying ~a failed with exit status ~a"
+                        device status))))
       (('try argv ...)
        (format log "+ ~a || true~%" (argv->shell argv))
        (runner argv))

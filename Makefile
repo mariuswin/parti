@@ -3,10 +3,10 @@ GUIX ?= guix
 SHELLCHECK ?= shellcheck
 RUN = $(GUILE) --no-auto-compile -L .
 
-.PHONY: check unit fixtures shellcheck check-guix update-fixtures
+.PHONY: check unit fixtures destroy shellcheck check-guix update-fixtures
 
 ## Plain Guile tests: no Guix, no disks, no root.
-check: unit fixtures shellcheck
+check: unit fixtures destroy shellcheck
 
 unit:
 	$(RUN) tests/unit.scm
@@ -14,8 +14,11 @@ unit:
 fixtures:
 	$(RUN) tests/fixtures.scm
 
+destroy:
+	sh tests/destroy.sh
+
 shellcheck:
-	$(SHELLCHECK) tests/fixtures/*.sh
+	$(SHELLCHECK) tests/fixtures/*.sh tests/destroy.sh
 
 ## Evaluate the generated configuration against real Guix records
 ## (needs the guix command, not the daemon).

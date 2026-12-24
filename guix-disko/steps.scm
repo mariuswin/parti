@@ -10,7 +10,8 @@
   #:use-module (guix-disko layout)
   #:use-module ((srfi srfi-1) #:hide (partition))
   #:use-module (ice-9 match)
-  #:export (format-plan
+  #:export (destroy-plan
+            format-plan
             mount-plan
             unmount-plan
             install-plan
@@ -74,6 +75,17 @@
       (ndisk-parts d))
      (list `(run "partprobe" ,device)
            '(run "udevadm" "settle")))))
+
+;;;
+;;; Destroying.
+;;;
+
+(define (destroy-plan layout)
+  "Return the plan that tears down whatever currently lives on the disks of
+LAYOUT: mounts, swap, LUKS, LVM, RAID and all signatures."
+  (cons '(comment "tear down everything currently on the disks")
+        (map (lambda (d) `(destroy-disk ,(ndisk-device d)))
+             (layout-disks layout))))
 
 ;;;
 ;;; Formatting.
@@ -232,10 +244,11 @@ groups and closes LUKS volumes, inner layers first."
         (reverse (layout-open-order layout)))))
 
 (define* (install-plan layout config #:key (root "/mnt") (load-path '()))
-  "Return the plan that formats and mounts LAYOUT, then runs 'guix system
+  "Return the plan that destroys, formats and mounts LAYOUT, then runs 'guix system
 init' for the operating system declared in CONFIG, passing each directory
 of LOAD-PATH as '-L'."
-  (append (format-plan layout)
+  (append (destroy-plan layout)
+          (format-plan layout)
           (mount-plan layout #:root root)
           (list '(comment "install Guix System")
                 ;; On the Guix installation image, store writes must go to the
@@ -247,13 +260,14 @@ of LOAD-PATH as '-L'."
                       ,config ,root))))
 
 (define* (mode->plan mode layout #:key (root "/mnt"))
-  "Return the plan for MODE, a list of symbols among format, mount and
-unmount, in that order."
+  "Return the plan for MODE, a list of symbols among destroy, format, mount
+and unmount, in the given order."
   (append-map (lambda (m)
                 (case m
+                  ((destroy) (destroy-plan layout))
                   ((format) (format-plan layout))
                   ((mount) (mount-plan layout #:root root))
                   ((unmount) (unmount-plan layout #:root root))
-                  (else (disko-error "unknown mode '~a' (use format, mount, \
-unmount)" m))))
+                  (else (disko-error "unknown mode '~a' (use destroy, format, \
+mount, unmount)" m))))
               mode))

@@ -1,5 +1,12 @@
 # guix-disko
 
+> **Warning: guix-disko is experimental software.** It partitions, wipes
+> and encrypts disks. A mistake in a disk file, or a bug in guix-disko,
+> destroys data without asking twice. Only use it on machines whose disks
+> you can afford to lose, keep backups, and read the output of
+> `guix-disko render` before running anything with `--yes`. There is no
+> warranty (see [LICENSE](LICENSE)).
+
 Declarative disk partitioning for GNU Guix System, in the spirit of
 [disko](https://github.com/nix-community/disko) for NixOS.
 
@@ -8,7 +15,9 @@ partitions, LUKS, LVM, file systems, btrfs subvolumes, swap, the EFI system
 partition. From that one description `guix-disko` will
 
 - print the shell steps that partition and format the disks (`render`),
-- run them on a real machine (`format`, `mount`, `unmount`),
+- tear down whatever is on the disks now: mounts, swap, LUKS, LVM, RAID
+  (`destroy`),
+- run the steps on a real machine (`format`, `mount`, `unmount`),
 - print the `bootloader`, `mapped-devices`, `file-systems` and
   `swap-devices` fields that go into your `operating-system`
   (`os-config`), or hand them to `config.scm` as records
@@ -22,7 +31,7 @@ except the LUKS passphrase.
 
 ## Status
 
-First cut, version 0.1.0. The DSL, the plans, the generated configuration
+Experimental, version 0.1.0. The DSL, the plans, the generated configuration
 and the command line are covered by tests that need no disks (see
 [Testing](#testing)). The generated configuration is checked by evaluating
 it with real Guix records. **It has not been run against a real disk or VM
@@ -53,7 +62,7 @@ On the Guix System installation image, as root, with network access:
 guix shell git -- git clone https://github.com/mariuswin/guix-disko
 cd guix-disko
 guix shell guile parted cryptsetup lvm2 btrfs-progs dosfstools e2fsprogs \
-  xfsprogs util-linux
+  xfsprogs util-linux mdadm
 ```
 
 Write `disk.scm`:
@@ -94,8 +103,9 @@ Write `disk.scm`:
 Then:
 
 ```sh
-./bin/guix-disko render disk.scm            # look at what format will do
-./bin/guix-disko format --yes disk.scm      # wipe, partition, format
+./bin/guix-disko render --mode destroy,format disk.scm   # read this first
+./bin/guix-disko destroy --yes disk.scm     # tear down what is on the disks
+./bin/guix-disko format --yes disk.scm      # partition, format
 ./bin/guix-disko mount disk.scm             # unlock, mount under /mnt, swapon
 ./bin/guix-disko os-config disk.scm         # fields for config.scm
 ```
@@ -108,7 +118,12 @@ herd start cow-store /mnt
 guix system init /mnt/etc/config.scm /mnt
 ```
 
-Or let guix-disko run the whole sequence, format and mount included:
+`destroy` and `format` can be combined as `format --destroy --yes`, or
+any modes as `run --mode destroy,format,mount --yes`, the way disko's
+`--mode` works.
+
+Or let guix-disko run the whole sequence, destroy, format and mount
+included:
 
 ```sh
 ./bin/guix-disko install --yes disk.scm config.scm
@@ -270,8 +285,10 @@ subvolumes, followed by the subvolume's own.
 ## Commands
 
 ```
-guix-disko render    [--mode=format,mount,unmount] [--root=DIR] DISK-FILE
-guix-disko format    --yes | --dry-run                          DISK-FILE
+guix-disko render    [--mode=MODES] [--root=DIR]                DISK-FILE
+guix-disko destroy   --yes | --dry-run                          DISK-FILE
+guix-disko format    --yes | --dry-run [--destroy]              DISK-FILE
+guix-disko run       --mode=MODES [--yes] [--dry-run] [--root=DIR] DISK-FILE
 guix-disko mount     [--root=DIR] [--dry-run]                   DISK-FILE
 guix-disko unmount   [--root=DIR] [--dry-run]                   DISK-FILE
 guix-disko os-config                                            DISK-FILE
@@ -279,12 +296,24 @@ guix-disko install   --yes | --dry-run [--root=DIR] [-L DIR]    DISK-FILE CONFIG
 ```
 
 - `render` prints a POSIX shell script and runs nothing. `--mode` takes a
-  comma-separated list, as in disko; the default is `format`.
-- `format` and `install` destroy all data on every disk in the file. Without
+  comma-separated list of `destroy`, `format`, `mount`, `unmount`, run in
+  the given order, as in disko; the default is `format`. `run` executes the
+  same list.
+- `destroy`, `format`, `install`, and `run` with a mode that includes
+  `destroy` or `format`, delete all data on every disk in the file. Without
   `--yes` they list those disks and stop with exit status 2. `--dry-run`
   prints the steps instead of running them. Before running anything, they
   check that every disk is a block device.
-- `format` runs `wipefs`, `parted`, `cryptsetup luksFormat`/`open`,
+- `destroy` looks at the current state of each disk, not at the disk file.
+  Using `lsblk`, it finds the disk, its partitions and everything stacked on
+  them (LUKS mappings, logical volumes, md arrays). Then it unmounts every
+  file system on them, deepest mount point first, disables swap on them, and,
+  innermost layer first, closes LUKS mappings, removes device-mapper (LVM)
+  devices, stops md arrays and runs `wipefs --all` on every partition and
+  on the disk. It refuses a disk that holds the running root file system.
+  A volume group that also has physical volumes on disks not in the file
+  is left broken. `install` always runs `destroy` first.
+- `format` runs `wipefs` on the disk, `parted`, `cryptsetup luksFormat`/`open`,
   `pvcreate`/`vgcreate`/`lvcreate`, `mkfs.*`/`mkswap` and creates btrfs
   subvolumes. LUKS volumes stay open and volume groups active afterwards.
 - `mount` opens LUKS volumes that are not open yet, activates volume
@@ -294,7 +323,8 @@ guix-disko install   --yes | --dry-run [--root=DIR] [-L DIR]    DISK-FILE CONFIG
   groups and closes LUKS volumes.
 
 The commands need, from Guix: `parted` (includes `partprobe`),
-`util-linux`, `cryptsetup`, `lvm2`, `e2fsprogs`, `btrfs-progs`,
+`util-linux`, `cryptsetup`, `lvm2` (includes `dmsetup`), `mdadm` (only to
+destroy old RAID arrays), `e2fsprogs`, `btrfs-progs`,
 `dosfstools`, `xfsprogs`, plus `eudev` for `udevadm` (present on the
 installation image). The program itself needs only Guile 3.
 
@@ -305,7 +335,7 @@ a parameter, so the tests replace it with one that records the commands and
 answers with chosen exit statuses.
 
 ```sh
-make check        # unit tests, golden files, shellcheck on rendered scripts
+make check        # unit tests, golden files, destroy behaviour, shellcheck
 make check-guix   # evaluate generated config with real Guix records
 ```
 
@@ -316,6 +346,11 @@ make check-guix   # evaluate generated config with real Guix records
   os-config output for every file in `examples/` and compares them with
   `tests/fixtures/`. After a deliberate change, run `make update-fixtures`
   and review the diff.
+- `tests/destroy.sh`: runs the rendered destroy script against stub
+  versions of `lsblk`, `findmnt`, `swapon`, `umount`, `cryptsetup`,
+  `dmsetup`, `mdadm` and `wipefs` that simulate a disk (LUKS with btrfs
+  mounts, LVM on LUKS with swap, an old RAID member, a disk holding `/`, an
+  empty disk) and checks the commands and their order.
 - `tests/guix.scm`: needs the `guix` command but not the daemon. It
   evaluates each os-config fixture inside an `operating-system` and checks
   the resulting file systems, mapped devices, dependencies, swap and
@@ -328,10 +363,9 @@ On Guix: `guix shell guile shellcheck make -- make check`. On Nix:
 
 ## Not done yet
 
-- A test that runs `format`, `mount` and `install` on loop devices or in a
-  VM, and a boot test of the result.
-- Existing LUKS or LVM on the target disk must be closed before `format`;
-  there is no disko-style `destroy` mode that tears down old stacks.
+- A test that runs `destroy`, `format`, `mount` and `install` on loop
+  devices or in a VM, and a boot test of the result. The destroy logic is
+  only tested against stubs so far.
 - ZFS, mdraid, tmpfs, msdos extended partitions, volume groups spanning
   several disks, LUKS inside a logical volume, percentage sizes.
 - Hibernation (`resume=`), key files in the initrd, TPM unlocking.

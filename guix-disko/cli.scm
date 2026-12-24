@@ -26,17 +26,23 @@ file that evaluates to a (disk ...) or a list of them.
 
 Commands:
   render      print the shell steps for --mode (default: format); runs nothing
-  format      wipe, partition and format the disks (needs --yes)
+  destroy     tear down what is on the disks now: unmount, swapoff, close
+              LUKS, remove LVM, stop RAID, wipe all signatures (needs --yes)
+  format      partition and format the disks (needs --yes); with --destroy,
+              run 'destroy' first
+  run         run --mode, e.g. --mode=destroy,format,mount (needs --yes when
+              the mode includes destroy or format)
   mount       open LUKS volumes, activate LVM, mount under --root, enable swap
   unmount     undo 'mount'
   os-config   print the operating-system fields (bootloader, mapped-devices,
               file-systems, swap-devices) that match DISK-FILE
-  install     format, mount, then 'guix system init CONFIG-FILE ROOT'
-              (needs --yes)
+  install     destroy, format, mount, then 'guix system init CONFIG-FILE
+              ROOT' (needs --yes)
 
 Options:
-  -m, --mode=MODES   for render: comma-separated list of format, mount,
-                     unmount (e.g. format,mount)
+  -m, --mode=MODES   for render and run: comma-separated list of destroy,
+                     format, mount, unmount (e.g. destroy,format,mount)
+  -d, --destroy      for format: run 'destroy' first
   -r, --root=DIR     target root directory (default: /mnt)
   -n, --dry-run      print what would be run instead of running it
   -y, --yes          confirm that every disk in DISK-FILE may be wiped
@@ -50,6 +56,7 @@ Options:
   '((mode (single-char #\m) (value #t))
     (root (single-char #\r) (value #t))
     (dry-run (single-char #\n) (value #f))
+    (destroy (single-char #\d) (value #f))
     (yes (single-char #\y) (value #f))
     (help (single-char #\h) (value #f))
     (load-path (single-char #\L) (value #t))
@@ -113,13 +120,26 @@ status."
                                            layout #:root root)
                                #:port out)
                   0))
-               ("format"
-                (let ((layout (read-disks (one-file))))
-                  (cond ((and (not yes?) (not dry-run?))
+               ((or "destroy" "format" "run")
+                (let* ((layout (read-disks (one-file)))
+                       (mode (match command
+                               ("destroy" '(destroy))
+                               ("format" (if (option-ref opts 'destroy #f)
+                                             '(destroy format)
+                                             '(format)))
+                               ("run" (parse-mode
+                                       (or (option-ref opts 'mode #f)
+                                           (disko-error "'run' needs --mode")))))))
+                  (cond ((and (or (memq 'destroy mode) (memq 'format mode))
+                              (not yes?) (not dry-run?))
                          (destructive-refusal layout command err))
                         (else
-                         (unless dry-run? (check-block-devices layout runner))
-                         (execute (format-plan layout))))))
+                         (let ((plan (mode->plan mode layout #:root root)))
+                           (unless (or dry-run?
+                                       (not (or (memq 'destroy mode)
+                                                (memq 'format mode))))
+                             (check-block-devices layout runner))
+                           (execute plan))))))
                ("mount"
                 (execute (mount-plan (read-disks (one-file)) #:root root)))
                ("unmount"

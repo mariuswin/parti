@@ -27,7 +27,8 @@
       (call-with-output-string
         (lambda (port)
           (render-plan (mode->plan mode layout) #:port port))))
-    (list (cons (string-append base ".format.sh") (render '(format)))
+    (list (cons (string-append base ".destroy.sh") (render '(destroy)))
+          (cons (string-append base ".format.sh") (render '(format)))
           (cons (string-append base ".mount.sh") (render '(mount)))
           (cons (string-append base ".unmount.sh") (render '(unmount)))
           (cons (string-append base ".os-config.scm")
