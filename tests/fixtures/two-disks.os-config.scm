@@ -9,7 +9,7 @@
 
 (mapped-devices
  (list (mapped-device
-        (source (uuid "b4cf3466-fa9f-4f2d-b24b-33491d99b796"))
+        (source (uuid "1447a350-0497-4e99-9347-0826cb6899f2"))
         (target "cryptroot")
         (type luks-device-mapping))
        (mapped-device

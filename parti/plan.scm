@@ -1,4 +1,4 @@
-;;; guix-disko --- declarative disk layouts for GNU Guix System
+;;; parti --- declarative disk layouts for GNU Guix System
 ;;; SPDX-License-Identifier: MIT
 ;;;
 ;;; A plan is a list of steps.  It can be rendered as a POSIX shell script or
@@ -14,8 +14,8 @@
 ;;;   (destroy-disk DEVICE)            tear down whatever is on DEVICE now
 ;;;                                    (see %destroy-function)
 
-(define-module (guix-disko plan)
-  #:use-module (guix-disko dsl)
+(define-module (parti plan)
+  #:use-module (parti dsl)
   #:use-module (srfi srfi-1)
   #:use-module (ice-9 match)
   #:use-module (ice-9 regex)
@@ -49,7 +49,7 @@
 ;; arrays, and wipes the signatures of every partition and of the disk.
 ;; It refuses to touch a disk that holds the running root file system.
 (define %destroy-function "\
-guix_disko_destroy() {
+parti_destroy() {
   disk=$1
   devices=$(lsblk --noheadings --raw --paths --output NAME \"$disk\" | awk '!seen[$0]++')
   children_first=$(printf '%s\\n' \"$devices\" | sed -n '1!G;h;$p')
@@ -57,7 +57,7 @@ guix_disko_destroy() {
              findmnt --noheadings --list --output TARGET --source \"$dev\" || true
            done | sort -r -u)
   if printf '%s\\n' \"$mounts\" | grep -qxF /; then
-    echo \"guix-disko: refusing to destroy $disk: it holds the running root file system\" >&2
+    echo \"parti: refusing to destroy $disk: it holds the running root file system\" >&2
     return 1
   fi
   printf '%s\\n' \"$mounts\" | while IFS= read -r target; do
@@ -89,8 +89,8 @@ guix_disko_destroy() {
   "Return the command that runs the destroy-disk step for DEVICE."
   (list "sh" "-c"
         (string-append "set -eu\n" %destroy-function
-                       "\nguix_disko_destroy \"$1\"\n")
-        "guix-disko-destroy" device))
+                       "\nparti_destroy \"$1\"\n")
+        "parti-destroy" device))
 
 (define (step->shell step)
   "Return STEP as one line of shell."
@@ -98,7 +98,7 @@ guix_disko_destroy() {
     (('comment text) (string-append "# " text))
     (('run argv ...) (argv->shell argv))
     (('try argv ...) (string-append (argv->shell argv) " || true"))
-    (('destroy-disk device) (string-append "guix_disko_destroy "
+    (('destroy-disk device) (string-append "parti_destroy "
                                            (shell-quote device)))
     (('unless-ok (test ...) inner)
      (string-append (argv->shell test) " || " (step->shell inner)))
@@ -156,7 +156,7 @@ disko-error at the first command that fails."
       (('comment text) (format log "# ~a~%" text))
       (('run argv ...) (run argv))
       (('destroy-disk device)
-       (format log "+ guix_disko_destroy ~a~%" (shell-quote device))
+       (format log "+ parti_destroy ~a~%" (shell-quote device))
        (let ((status (runner (destroy-disk-argv device))))
          (unless (zero? status)
            (disko-error "destroying ~a failed with exit status ~a"

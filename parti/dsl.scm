@@ -1,11 +1,11 @@
-;;; guix-disko --- declarative disk layouts for GNU Guix System
+;;; parti --- declarative disk layouts for GNU Guix System
 ;;; SPDX-License-Identifier: MIT
 ;;;
 ;;; The disk description language.  A disk description file evaluates to a
 ;;; <disk> or a list of <disk>.  Nothing in here depends on Guix, so the whole
 ;;; tool can run (and be tested) with plain Guile.
 
-(define-module (guix-disko dsl)
+(define-module (parti dsl)
   #:use-module (srfi srfi-9)
   #:use-module (ice-9 match)
   #:export (disk

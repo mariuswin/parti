@@ -1,10 +1,10 @@
-# guix-disko
+# parti
 
-> **Warning: guix-disko is experimental software.** It partitions, wipes
-> and encrypts disks. A mistake in a disk file, or a bug in guix-disko,
+> **Warning: parti is experimental software.** It partitions, wipes
+> and encrypts disks. A mistake in a disk file, or a bug in parti,
 > destroys data without asking twice. Only use it on machines whose disks
 > you can afford to lose, keep backups, and read the output of
-> `guix-disko render` before running anything with `--yes`. There is no
+> `parti render` before running anything with `--yes`. There is no
 > warranty (see [LICENSE](LICENSE)).
 
 Declarative disk partitioning for GNU Guix System, in the spirit of
@@ -12,7 +12,7 @@ Declarative disk partitioning for GNU Guix System, in the spirit of
 
 You describe the disks of a machine in a Scheme file: partition table,
 partitions, LUKS, LVM, file systems, btrfs subvolumes, swap, the EFI system
-partition. From that one description `guix-disko` will
+partition. From that one description `parti` will
 
 - print the shell steps that partition and format the disks (`render`),
 - tear down whatever is on the disks now: mounts, swap, LUKS, LVM, RAID
@@ -21,11 +21,11 @@ partition. From that one description `guix-disko` will
 - print the `bootloader`, `mapped-devices`, `file-systems` and
   `swap-devices` fields that go into your `operating-system`
   (`os-config`), or hand them to `config.scm` as records
-  (`(guix-disko guix)`),
+  (`(parti guix)`),
 - or do all of it and run `guix system init` (`install`).
 
 `guix system init` and `guix system reconfigure` never partition a disk, and
-the graphical installer cannot be driven from a file. guix-disko fills that
+the graphical installer cannot be driven from a file. parti fills that
 gap: you can install Guix System onto an empty disk with nothing typed by hand
 except the LUKS passphrase.
 
@@ -35,7 +35,7 @@ Experimental, version 0.1.0. The DSL, the plans, the generated configuration
 and the command line are covered by tests that need no disks (see
 [Testing](#testing)). The generated configuration is checked by evaluating
 it with real Guix records. **It has not been run against a real disk or VM
-yet.** Read the output of `guix-disko render` before you run `format`.
+yet.** Read the output of `parti render` before you run `format`.
 
 ## Not the same as Guix's image tooling
 
@@ -50,7 +50,7 @@ partition an existing disk, and they do not set up LUKS or LVM.
 The installer (`gnu/installer/parted.scm`) partitions and formats real disks,
 but only from its interactive UI: its records and formatting code depend on
 guile-parted and the installer's own state and cannot be used from outside
-it. guix-disko runs the same `mkfs` invocations as the installer (for
+it. parti runs the same `mkfs` invocations as the installer (for
 example `mkfs.ext4 -O large_dir`) and writes the same kind of
 `mapped-device`/`file-system` forms the installer puts into `config.scm`.
 
@@ -59,8 +59,8 @@ example `mkfs.ext4 -O large_dir`) and writes the same kind of
 On the Guix System installation image, as root, with network access:
 
 ```sh
-guix shell git -- git clone https://github.com/mariuswin/guix-disko
-cd guix-disko
+guix shell git -- git clone https://github.com/mariuswin/parti
+cd parti
 guix shell guile parted cryptsetup lvm2 btrfs-progs dosfstools e2fsprogs \
   xfsprogs util-linux mdadm
 ```
@@ -103,11 +103,11 @@ Write `disk.scm`:
 Then:
 
 ```sh
-./bin/guix-disko render --mode destroy,format disk.scm   # read this first
-./bin/guix-disko destroy --yes disk.scm     # tear down what is on the disks
-./bin/guix-disko format --yes disk.scm      # partition, format
-./bin/guix-disko mount disk.scm             # unlock, mount under /mnt, swapon
-./bin/guix-disko os-config disk.scm         # fields for config.scm
+./bin/parti render --mode destroy,format disk.scm   # read this first
+./bin/parti destroy --yes disk.scm     # tear down what is on the disks
+./bin/parti format --yes disk.scm      # partition, format
+./bin/parti mount disk.scm             # unlock, mount under /mnt, swapon
+./bin/parti os-config disk.scm         # fields for config.scm
 ```
 
 Write `/mnt/etc/config.scm` with those fields (see below), then install the
@@ -122,11 +122,11 @@ guix system init /mnt/etc/config.scm /mnt
 any modes as `run --mode destroy,format,mount --yes`, the way disko's
 `--mode` works.
 
-Or let guix-disko run the whole sequence, destroy, format and mount
+Or let parti run the whole sequence, destroy, format and mount
 included:
 
 ```sh
-./bin/guix-disko install --yes disk.scm config.scm
+./bin/parti install --yes disk.scm config.scm
 ```
 
 `install` runs `herd start cow-store ROOT` when the cow-store service exists
@@ -139,7 +139,7 @@ with msdos, and two disks with an LVM data disk.
 
 ## Using the generated configuration
 
-`guix-disko os-config disk.scm` for the example above prints:
+`parti os-config disk.scm` for the example above prints:
 
 ```scheme
 (bootloader
@@ -179,7 +179,7 @@ There are two ways to use it.
 
 **Paste the fields** into your `operating-system`, in the printed order
 (`file-systems` and `swap-devices` refer to `mapped-devices`). The result
-needs only `(use-modules (gnu))` and does not depend on guix-disko after
+needs only `(use-modules (gnu))` and does not depend on parti after
 installation. Add fields such as `keyboard-layout` to the
 `bootloader-configuration` as needed.
 
@@ -187,7 +187,7 @@ installation. Add fields such as `keyboard-layout` to the
 only source of truth:
 
 ```scheme
-(use-modules (gnu) (guix-disko guix))
+(use-modules (gnu) (parti guix))
 
 (define disks
   (load-disks (string-append (dirname (current-filename)) "/disk.scm")))
@@ -200,10 +200,10 @@ only source of truth:
   (swap-devices (disks-swap-devices disks)))
 ```
 
-This needs the guix-disko checkout on the load path whenever the system is
-built: `guix system init -L /path/to/guix-disko config.scm /mnt`, later
-`guix system reconfigure -L /path/to/guix-disko /etc/config.scm`.
-`guix-disko install -L DIR` passes `-L DIR` on to `guix system init`.
+This needs the parti checkout on the load path whenever the system is
+built: `guix system init -L /path/to/parti config.scm /mnt`, later
+`guix system reconfigure -L /path/to/parti /etc/config.scm`.
+`parti install -L DIR` passes `-L DIR` on to `guix system init`.
 [`examples/system/config.scm`](examples/system/config.scm) is a complete
 example.
 
@@ -216,7 +216,7 @@ example.
   `/boot/efi`.
 - File systems inside LUKS or LVM are referred to by their `/dev/mapper`
   name, with `(dependencies mapped-devices)`.
-- LUKS volumes are referred to by **UUID**. guix-disko passes
+- LUKS volumes are referred to by **UUID**. parti passes
   `--uuid` to `cryptsetup luksFormat` and writes the same UUID into the
   configuration, so `os-config` works without reading the disk. The UUID is
   derived from the disk device and the LUKS name; set `luks-uuid` to choose
@@ -285,14 +285,14 @@ subvolumes, followed by the subvolume's own.
 ## Commands
 
 ```
-guix-disko render    [--mode=MODES] [--root=DIR]                DISK-FILE
-guix-disko destroy   --yes | --dry-run                          DISK-FILE
-guix-disko format    --yes | --dry-run [--destroy]              DISK-FILE
-guix-disko run       --mode=MODES [--yes] [--dry-run] [--root=DIR] DISK-FILE
-guix-disko mount     [--root=DIR] [--dry-run]                   DISK-FILE
-guix-disko unmount   [--root=DIR] [--dry-run]                   DISK-FILE
-guix-disko os-config                                            DISK-FILE
-guix-disko install   --yes | --dry-run [--root=DIR] [-L DIR]    DISK-FILE CONFIG-FILE
+parti render    [--mode=MODES] [--root=DIR]                DISK-FILE
+parti destroy   --yes | --dry-run                          DISK-FILE
+parti format    --yes | --dry-run [--destroy]              DISK-FILE
+parti run       --mode=MODES [--yes] [--dry-run] [--root=DIR] DISK-FILE
+parti mount     [--root=DIR] [--dry-run]                   DISK-FILE
+parti unmount   [--root=DIR] [--dry-run]                   DISK-FILE
+parti os-config                                            DISK-FILE
+parti install   --yes | --dry-run [--root=DIR] [-L DIR]    DISK-FILE CONFIG-FILE
 ```
 
 - `render` prints a POSIX shell script and runs nothing. `--mode` takes a
@@ -354,7 +354,7 @@ make check-guix   # evaluate generated config with real Guix records
 - `tests/guix.scm`: needs the `guix` command but not the daemon. It
   evaluates each os-config fixture inside an `operating-system` and checks
   the resulting file systems, mapped devices, dependencies, swap and
-  bootloader, and does the same through `(guix-disko guix)` and
+  bootloader, and does the same through `(parti guix)` and
   `examples/system/config.scm`.
 
 On Guix: `guix shell guile shellcheck make -- make check`. On Nix:

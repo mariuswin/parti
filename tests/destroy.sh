@@ -1,6 +1,6 @@
 #!/bin/sh
 # Behaviour test for the destroy step: run the script that
-# 'guix-disko render --mode destroy' prints against stub versions of lsblk,
+# 'parti render --mode destroy' prints against stub versions of lsblk,
 # findmnt, swapon, umount, cryptsetup, ... that simulate a disk and log what
 # they are asked to do.  No real devices are touched.
 #
@@ -75,7 +75,7 @@ done
 # the stubs, and compare the log with $work/expected.
 run() {
   name=$1 file=$2 expected_status=$3
-  "$top/bin/guix-disko" render --mode destroy "$top/$file" > "$work/script.sh"
+  "$top/bin/parti" render --mode destroy "$top/$file" > "$work/script.sh"
   : > "$STATE/log"
   status=0
   PATH="$work/bin:$PATH" sh "$work/script.sh" 2> "$work/stderr" || status=$?

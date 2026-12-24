@@ -1,5 +1,5 @@
 {
-  description = "guix-disko development shell (for hacking on it from Nix)";
+  description = "parti development shell (for hacking on it from Nix)";
 
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
 
@@ -19,7 +19,7 @@
       });
 
       checks = forAll (pkgs: {
-        default = pkgs.runCommand "guix-disko-check" {
+        default = pkgs.runCommand "parti-check" {
           nativeBuildInputs = [ pkgs.guile pkgs.shellcheck pkgs.gnumake ];
           src = self;
         } ''

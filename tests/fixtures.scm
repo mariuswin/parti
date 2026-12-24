@@ -1,18 +1,18 @@
 ;;; Golden-file tests: render every example and compare with tests/fixtures/.
 ;;; Run with: guile --no-auto-compile -L . tests/fixtures.scm
-;;; Set GUIX_DISKO_UPDATE_FIXTURES=1 to rewrite the fixtures after a
+;;; Set PARTI_UPDATE_FIXTURES=1 to rewrite the fixtures after a
 ;;; deliberate change, then review the diff.
 ;;; SPDX-License-Identifier: MIT
 
-(use-modules (guix-disko layout)
-             (guix-disko plan)
-             (guix-disko steps)
-             (guix-disko os-config)
+(use-modules (parti layout)
+             (parti plan)
+             (parti steps)
+             (parti os-config)
              (ice-9 ftw)
              (ice-9 rdelim)
              (ice-9 textual-ports))
 
-(define update? (getenv "GUIX_DISKO_UPDATE_FIXTURES"))
+(define update? (getenv "PARTI_UPDATE_FIXTURES"))
 
 (define (examples)
   (map (lambda (f) (string-append "examples/" f))

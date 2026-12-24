@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 
-guix_disko_destroy() {
+parti_destroy() {
   disk=$1
   devices=$(lsblk --noheadings --raw --paths --output NAME "$disk" | awk '!seen[$0]++')
   children_first=$(printf '%s\n' "$devices" | sed -n '1!G;h;$p')
@@ -9,7 +9,7 @@ guix_disko_destroy() {
              findmnt --noheadings --list --output TARGET --source "$dev" || true
            done | sort -r -u)
   if printf '%s\n' "$mounts" | grep -qxF /; then
-    echo "guix-disko: refusing to destroy $disk: it holds the running root file system" >&2
+    echo "parti: refusing to destroy $disk: it holds the running root file system" >&2
     return 1
   fi
   printf '%s\n' "$mounts" | while IFS= read -r target; do
@@ -38,5 +38,5 @@ guix_disko_destroy() {
 }
 
 # tear down everything currently on the disks
-guix_disko_destroy /dev/disk/by-id/nvme-EXAMPLE_SYSTEM
-guix_disko_destroy /dev/sdb
+parti_destroy /dev/disk/by-id/nvme-EXAMPLE_SYSTEM
+parti_destroy /dev/sdb

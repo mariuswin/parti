@@ -12,7 +12,7 @@ udevadm settle
 mkfs.fat -F 32 -n ESP /dev/disk/by-id/nvme-EXAMPLE_SYSTEM-part1
 
 # LUKS volume cryptroot on /dev/disk/by-id/nvme-EXAMPLE_SYSTEM-part2
-cryptsetup --batch-mode luksFormat --type luks2 --pbkdf pbkdf2 --uuid b4cf3466-fa9f-4f2d-b24b-33491d99b796 /dev/disk/by-id/nvme-EXAMPLE_SYSTEM-part2 /tmp/root.key
+cryptsetup --batch-mode luksFormat --type luks2 --pbkdf pbkdf2 --uuid 1447a350-0497-4e99-9347-0826cb6899f2 /dev/disk/by-id/nvme-EXAMPLE_SYSTEM-part2 /tmp/root.key
 cryptsetup open --type luks --key-file /tmp/root.key /dev/disk/by-id/nvme-EXAMPLE_SYSTEM-part2 cryptroot
 mkfs.ext4 -F -O large_dir -L root /dev/mapper/cryptroot
 

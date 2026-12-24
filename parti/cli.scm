@@ -1,15 +1,15 @@
-;;; guix-disko --- declarative disk layouts for GNU Guix System
+;;; parti --- declarative disk layouts for GNU Guix System
 ;;; SPDX-License-Identifier: MIT
 ;;;
 ;;; Command-line interface.  'main' takes the runner as an argument so the
 ;;; whole command line can be exercised in tests without touching disks.
 
-(define-module (guix-disko cli)
-  #:use-module (guix-disko dsl)
-  #:use-module (guix-disko layout)
-  #:use-module (guix-disko plan)
-  #:use-module (guix-disko steps)
-  #:use-module (guix-disko os-config)
+(define-module (parti cli)
+  #:use-module (parti dsl)
+  #:use-module (parti layout)
+  #:use-module (parti plan)
+  #:use-module (parti steps)
+  #:use-module (parti os-config)
   #:use-module ((srfi srfi-1) #:hide (partition))
   #:use-module (ice-9 getopt-long)
   #:use-module (ice-9 match)
@@ -19,7 +19,7 @@
 (define %version "0.1.0")
 
 (define %usage "\
-Usage: guix-disko COMMAND [OPTION...] DISK-FILE [CONFIG-FILE]
+Usage: parti COMMAND [OPTION...] DISK-FILE [CONFIG-FILE]
 
 Declarative disk partitioning for GNU Guix System.  DISK-FILE is a Scheme
 file that evaluates to a (disk ...) or a list of them.
@@ -66,7 +66,7 @@ Options:
   (map string->symbol (string-split str #\,)))
 
 (define (destructive-refusal layout command out)
-  (format out "guix-disko: '~a' wipes all data on:~%" command)
+  (format out "parti: '~a' wipes all data on:~%" command)
   (for-each (lambda (d) (format out "  ~a (~a)~%" (ndisk-device d) (ndisk-name d)))
             (layout-disks layout))
   (format out "Pass --yes to proceed, or --dry-run to see the steps.~%")
@@ -90,10 +90,10 @@ status."
          (display %usage out)
          (if (null? args) 2 0))
         (((or "-V" "--version") . _)
-         (format out "guix-disko ~a~%" %version)
+         (format out "parti ~a~%" %version)
          0)
         ((command . rest)
-         (let* ((opts (getopt-long (cons "guix-disko" rest) %options))
+         (let* ((opts (getopt-long (cons "parti" rest) %options))
                 (files (option-ref opts '() '()))
                 (root (option-ref opts 'root "/mnt"))
                 (dry-run? (option-ref opts 'dry-run #f))
@@ -110,7 +110,7 @@ status."
            (cond
             ((option-ref opts 'help #f) (display %usage out) 0)
             ((option-ref opts 'version #f)
-             (format out "guix-disko ~a~%" %version) 0)
+             (format out "parti ~a~%" %version) 0)
             (else
              (match command
                ("render"
@@ -169,18 +169,18 @@ status."
                                           opts)))))))
                   (_ (disko-error "'install' takes DISK-FILE and CONFIG-FILE"))))
                (_
-                (disko-error "unknown command '~a'; see 'guix-disko --help'"
+                (disko-error "unknown command '~a'; see 'parti --help'"
                              command)))))))))
     (lambda (key . args)
       (match (cons key args)
         (('disko-error message)
-         (format err "guix-disko: error: ~a~%" message)
+         (format err "parti: error: ~a~%" message)
          1)
         (('quit status) (if (integer? status) status 1))
         (('misc-error _ fmt fmt-args _)
-         (format err "guix-disko: error: ~a~%" (apply format #f fmt fmt-args))
+         (format err "parti: error: ~a~%" (apply format #f fmt fmt-args))
          1)
         (_
-         (display "guix-disko: error: " err)
+         (display "parti: error: " err)
          (print-exception err #f key args)
          1)))))

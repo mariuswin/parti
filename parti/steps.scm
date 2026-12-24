@@ -1,13 +1,13 @@
-;;; guix-disko --- declarative disk layouts for GNU Guix System
+;;; parti --- declarative disk layouts for GNU Guix System
 ;;; SPDX-License-Identifier: MIT
 ;;;
-;;; Turn a <layout> into plans (see (guix-disko plan)) that partition and
+;;; Turn a <layout> into plans (see (parti plan)) that partition and
 ;;; format, mount, or unmount the disks, or install Guix System on them.
 ;;; The mkfs invocations follow the Guix installer (gnu/installer/parted.scm).
 
-(define-module (guix-disko steps)
-  #:use-module (guix-disko dsl)
-  #:use-module (guix-disko layout)
+(define-module (parti steps)
+  #:use-module (parti dsl)
+  #:use-module (parti layout)
   #:use-module ((srfi srfi-1) #:hide (partition))
   #:use-module (ice-9 match)
   #:export (destroy-plan
@@ -18,7 +18,7 @@
             mode->plan
             %btrfs-scratch-directory))
 
-(define %btrfs-scratch-directory "/tmp/guix-disko-btrfs")
+(define %btrfs-scratch-directory "/tmp/parti-btrfs")
 
 (define (mib n)
   (string-append (number->string n) "MiB"))

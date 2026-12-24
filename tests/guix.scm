@@ -2,7 +2,7 @@
 ;;;   guix repl -L . -- tests/guix.scm
 ;;; For every example, the os-config fixture text is spliced into an
 ;;; operating-system declaration and evaluated; then the same layout goes
-;;; through the (guix-disko guix) API.
+;;; through the (parti guix) API.
 ;;; SPDX-License-Identifier: MIT
 
 (use-modules (gnu)
@@ -10,8 +10,8 @@
              (gnu system file-systems)
              (gnu system mapped-devices)
              (gnu bootloader)
-             (guix-disko layout)
-             (guix-disko guix)
+             (parti layout)
+             (parti guix)
              ((srfi srfi-1) #:hide (partition))
              (srfi srfi-26)
              (srfi srfi-64)
@@ -28,7 +28,7 @@
 
 (define (os-from-fields fields)
   (eval `(operating-system
-           (host-name "guix-disko-test")
+           (host-name "parti-test")
            (timezone "Etc/UTC")
            (locale "en_US.utf8")
            ,@fields)
@@ -43,7 +43,7 @@
 (define (examples)
   (sort (scandir "examples" (lambda (f) (string-suffix? ".scm" f))) string<?))
 
-(test-begin "guix-disko-guix")
+(test-begin "parti-guix")
 
 (for-each
  (lambda (example)
@@ -112,5 +112,5 @@
                      (first (operating-system-mapped-devices os)))))))
 
 (define failures (test-runner-fail-count (test-runner-current)))
-(test-end "guix-disko-guix")
+(test-end "parti-guix")
 (exit (zero? failures))

@@ -26,4 +26,4 @@ check-guix:
 	$(GUIX) repl -L . -- tests/guix.scm
 
 update-fixtures:
-	GUIX_DISKO_UPDATE_FIXTURES=1 $(RUN) tests/fixtures.scm
+	PARTI_UPDATE_FIXTURES=1 $(RUN) tests/fixtures.scm

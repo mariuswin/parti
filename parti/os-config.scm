@@ -1,14 +1,14 @@
-;;; guix-disko --- declarative disk layouts for GNU Guix System
+;;; parti --- declarative disk layouts for GNU Guix System
 ;;; SPDX-License-Identifier: MIT
 ;;;
 ;;; Generate the operating-system fields that match a disk layout:
 ;;; bootloader, mapped-devices, file-systems and swap-devices.  The result
-;;; is plain S-expressions, so this needs no Guix; (guix-disko guix) turns
+;;; is plain S-expressions, so this needs no Guix; (parti guix) turns
 ;;; them into records when Guix is available.
 
-(define-module (guix-disko os-config)
-  #:use-module (guix-disko dsl)
-  #:use-module (guix-disko layout)
+(define-module (parti os-config)
+  #:use-module (parti dsl)
+  #:use-module (parti layout)
   #:use-module ((srfi srfi-1) #:hide (partition))
   #:use-module (ice-9 match)
   #:use-module (ice-9 pretty-print)

@@ -1,13 +1,13 @@
 ;; An operating-system that takes its storage fields straight from a disk
-;; file.  Build or install it with the guix-disko checkout on the load path:
+;; file.  Build or install it with the parti checkout on the load path:
 ;;
-;;   guix system init -L /path/to/guix-disko config.scm /mnt
+;;   guix system init -L /path/to/parti config.scm /mnt
 ;;
 ;; Keep config.scm and the disk file next to each other (for example in
 ;; /etc/guix/ on the installed system) so 'guix system reconfigure' finds both.
 
 (use-modules (gnu)
-             (guix-disko guix))
+             (parti guix))
 (use-service-modules networking ssh)
 
 (define disks

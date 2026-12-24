@@ -12,7 +12,7 @@ udevadm settle
 mkfs.fat -F 32 -n ESP /dev/sda1
 
 # LUKS volume cryptsystem on /dev/sda2
-cryptsetup --batch-mode luksFormat --type luks2 --pbkdf pbkdf2 --uuid fb83267c-9699-496d-905f-774d202b092c --verify-passphrase /dev/sda2
+cryptsetup --batch-mode luksFormat --type luks2 --pbkdf pbkdf2 --uuid 1c7b609a-cda8-4659-b044-d5281de78b38 --verify-passphrase /dev/sda2
 cryptsetup open --type luks /dev/sda2 cryptsystem
 
 # LVM volume group vg0 on /dev/mapper/cryptsystem

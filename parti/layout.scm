@@ -1,4 +1,4 @@
-;;; guix-disko --- declarative disk layouts for GNU Guix System
+;;; parti --- declarative disk layouts for GNU Guix System
 ;;; SPDX-License-Identifier: MIT
 ;;;
 ;;; Validate disk descriptions and turn them into a normalized tree in which
@@ -6,8 +6,8 @@
 ;;; every partition its start and end offsets.  The format, mount and
 ;;; os-config back ends all work on this tree.
 
-(define-module (guix-disko layout)
-  #:use-module (guix-disko dsl)
+(define-module (parti layout)
+  #:use-module (parti dsl)
   #:use-module ((srfi srfi-1) #:hide (partition))
   #:use-module (srfi srfi-9)
   #:use-module (srfi srfi-26)
@@ -205,9 +205,9 @@ as \"512M\", \"512MiB\", \"20G\", \"1T\"."
 so that the format step and the generated Guix configuration agree on it
 without reading the disk."
   (let* ((hex (string-append
-               (string-pad (number->string (fnv1a-64 str "guix-disko/a") 16)
+               (string-pad (number->string (fnv1a-64 str "parti/a") 16)
                            16 #\0)
-               (string-pad (number->string (fnv1a-64 str "guix-disko/b") 16)
+               (string-pad (number->string (fnv1a-64 str "parti/b") 16)
                            16 #\0)))
          (chars (string->list hex)))
     ;; Version nibble 4, variant 10xx.
@@ -596,7 +596,7 @@ non-empty list of them")))
 
 (define (make-disk-module)
   (let ((m (make-fresh-user-module)))
-    (module-use! m (resolve-interface '(guix-disko dsl)))
+    (module-use! m (resolve-interface '(parti dsl)))
     m))
 
 (define (load-disk-file file)

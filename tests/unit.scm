@@ -1,12 +1,12 @@
 ;;; Unit tests; run with: guile --no-auto-compile -L . tests/unit.scm
 ;;; SPDX-License-Identifier: MIT
 
-(use-modules (guix-disko dsl)
-             (guix-disko layout)
-             (guix-disko plan)
-             (guix-disko steps)
-             (guix-disko os-config)
-             (guix-disko cli)
+(use-modules (parti dsl)
+             (parti layout)
+             (parti plan)
+             (parti steps)
+             (parti os-config)
+             (parti cli)
              ((srfi srfi-1) #:hide (partition))
              (srfi srfi-11)
              (srfi srfi-64)
@@ -37,7 +37,7 @@
                  (all-commands (list inner))))
               plan))
 
-(test-begin "guix-disko")
+(test-begin "parti")
 
 ;;; DSL records
 
@@ -329,24 +329,24 @@
     ((status out _ commands)
      (test-equal "render destroy" 0 status)
      (test-assert "defines and calls the function"
-       (and (string-contains out "guix_disko_destroy() {")
-            (string-contains out "guix_disko_destroy /dev/vda")))
+       (and (string-contains out "parti_destroy() {")
+            (string-contains out "parti_destroy /dev/vda")))
      (test-equal "runs nothing" '() commands)))
   (match (run-cli '("install" "--yes" "--dry-run" "examples/bios-ext4.scm"
                     "config.scm"))
     ((status out _ commands)
      (test-equal "install dry run succeeds" 0 status)
      (test-assert "destroys first"
-       (< (string-contains out "guix_disko_destroy /dev/vda")
+       (< (string-contains out "parti_destroy /dev/vda")
           (string-contains out "parted")))
      (test-assert "ends with guix system init"
        (string-contains out "guix system init config.scm /mnt"))
      (test-equal "and runs nothing" '() commands)))
-  (match (run-cli '("install" "--yes" "--dry-run" "-L" "/src/guix-disko"
+  (match (run-cli '("install" "--yes" "--dry-run" "-L" "/src/parti"
                     "examples/bios-ext4.scm" "config.scm"))
     ((status out _ _)
      (test-assert "install passes -L to guix system init"
-       (string-contains out "guix system init -L /src/guix-disko config.scm /mnt"))))
+       (string-contains out "guix system init -L /src/parti config.scm /mnt"))))
   (match (run-cli '("os-config" "examples/bios-ext4.scm"))
     ((status out _ _)
      (test-equal "os-config succeeds" 0 status)
@@ -362,5 +362,5 @@
      (test-assert "says so" (string-contains err "no such file")))))
 
 (define failures (test-runner-fail-count (test-runner-current)))
-(test-end "guix-disko")
+(test-end "parti")
 (exit (zero? failures))

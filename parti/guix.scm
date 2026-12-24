@@ -1,10 +1,10 @@
-;;; guix-disko --- declarative disk layouts for GNU Guix System
+;;; parti --- declarative disk layouts for GNU Guix System
 ;;; SPDX-License-Identifier: MIT
 ;;;
 ;;; Use a disk file directly from an operating-system declaration, so the disk
 ;;; layout is the single source of truth:
 ;;;
-;;;   (use-modules (gnu) (guix-disko guix))
+;;;   (use-modules (gnu) (parti guix))
 ;;;   (define disks (load-disks "disk.scm"))
 ;;;   (operating-system
 ;;;     ...
@@ -13,12 +13,12 @@
 ;;;     (file-systems (append (disks-file-systems disks) %base-file-systems))
 ;;;     (swap-devices (disks-swap-devices disks)))
 ;;;
-;;; and run 'guix system -L /path/to/guix-disko ...'.  This module needs Guix;
-;;; everything else in guix-disko runs on plain Guile.
+;;; and run 'guix system -L /path/to/parti ...'.  This module needs Guix;
+;;; everything else in parti runs on plain Guile.
 
-(define-module (guix-disko guix)
-  #:use-module (guix-disko layout)
-  #:use-module (guix-disko os-config)
+(define-module (parti guix)
+  #:use-module (parti layout)
+  #:use-module (parti os-config)
   #:use-module ((srfi srfi-1) #:hide (partition))
   #:export (load-disks
             disks-bootloader
