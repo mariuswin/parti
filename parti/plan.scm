@@ -11,8 +11,8 @@
 ;;;   (unless-ok (CMD ARG ...) STEP)   run STEP only when the test fails
 ;;;   (if-ok (CMD ARG ...) STEP)       run STEP only when the test succeeds
 ;;;   (try CMD ARG ...)                run, ignoring failure
-;;;   (destroy-disk DEVICE)            tear down whatever is on DEVICE now
-;;;                                    (see %destroy-function)
+;;;   (destroy-disks DEVICE ...)       tear down whatever is on the DEVICEs
+;;;                                    now (see %destroy-function)
 
 (define-module (parti plan)
   #:use-module (parti dsl)
@@ -26,7 +26,7 @@
             system-runner
             make-recording-runner
             %destroy-function
-            destroy-disk-argv))
+            destroy-disks-argv))
 
 (define safe-rx (make-regexp "^[A-Za-z0-9_@%+=:,./-]+$"))
 
@@ -41,7 +41,7 @@
 (define (argv->shell argv)
   (string-join (map shell-quote argv) " "))
 
-;; Shell function behind the 'destroy-disk' step.  Unlike the other steps it
+;; Shell function behind the 'destroy-disks' step.  Unlike the other steps it
 ;; looks at the current state of the disk instead of the disk description:
 ;; it unmounts every file system on the disk or on anything stacked on it
 ;; (deepest first), disables swap, then, children first, closes LUKS
@@ -50,14 +50,17 @@
 ;; It refuses to touch a disk that holds the running root file system.
 (define %destroy-function "\
 parti_destroy() {
-  disk=$1
-  devices=$(lsblk --noheadings --raw --paths --output NAME \"$disk\" | awk '!seen[$0]++')
-  children_first=$(printf '%s\\n' \"$devices\" | sed -n '1!G;h;$p')
-  mounts=$(for dev in $devices; do
+  # All disks at once: a file system on one disk can be mounted below a
+  # mount point on another.  Reversing lsblk's tree output and keeping the
+  # first occurrence of each name puts every device before its parents,
+  # also for devices with several parents (RAID, LVM across disks).
+  devices=$(lsblk --noheadings --raw --paths --output NAME \"$@\")
+  children_first=$(printf '%s\\n' \"$devices\" | sed -n '1!G;h;$p' | awk '!seen[$0]++')
+  mounts=$(for dev in $children_first; do
              findmnt --noheadings --list --output TARGET --source \"$dev\" || true
            done | sort -r -u)
   if printf '%s\\n' \"$mounts\" | grep -qxF /; then
-    echo \"parti: refusing to destroy $disk: it holds the running root file system\" >&2
+    echo \"parti: refusing to destroy $*: they hold the running root file system\" >&2
     return 1
   fi
   printf '%s\\n' \"$mounts\" | while IFS= read -r target; do
@@ -81,16 +84,17 @@ parti_destroy() {
       part|disk|loop) wipefs --all --force \"$dev\" ;;
     esac
   done
-  partprobe \"$disk\"
+  for disk; do partprobe \"$disk\"; done
   udevadm settle
 }")
 
-(define (destroy-disk-argv device)
-  "Return the command that runs the destroy-disk step for DEVICE."
-  (list "sh" "-c"
-        (string-append "set -eu\n" %destroy-function
-                       "\nparti_destroy \"$1\"\n")
-        "parti-destroy" device))
+(define (destroy-disks-argv devices)
+  "Return the command that runs the destroy-disks step for DEVICES."
+  (append (list "sh" "-c"
+                (string-append "set -eu\n" %destroy-function
+                               "\nparti_destroy \"$@\"\n")
+                "parti-destroy")
+          devices))
 
 (define (step->shell step)
   "Return STEP as one line of shell."
@@ -98,8 +102,8 @@ parti_destroy() {
     (('comment text) (string-append "# " text))
     (('run argv ...) (argv->shell argv))
     (('try argv ...) (string-append (argv->shell argv) " || true"))
-    (('destroy-disk device) (string-append "parti_destroy "
-                                           (shell-quote device)))
+    (('destroy-disks devices ...)
+     (string-join (cons "parti_destroy" (map shell-quote devices)) " "))
     (('unless-ok (test ...) inner)
      (string-append (argv->shell test) " || " (step->shell inner)))
     (('if-ok (test ...) inner)
@@ -112,7 +116,7 @@ parti_destroy() {
   (when title
     (format port "# ~a~%" title))
   (format port "set -eu~%")
-  (when (any (lambda (step) (eq? (car step) 'destroy-disk)) plan)
+  (when (any (lambda (step) (eq? (car step) 'destroy-disks)) plan)
     (format port "~%~a~%" %destroy-function))
   (for-each (lambda (step)
               (when (eq? (car step) 'comment)
@@ -155,12 +159,12 @@ disko-error at the first command that fails."
     (match step
       (('comment text) (format log "# ~a~%" text))
       (('run argv ...) (run argv))
-      (('destroy-disk device)
-       (format log "+ parti_destroy ~a~%" (shell-quote device))
-       (let ((status (runner (destroy-disk-argv device))))
+      (('destroy-disks devices ...)
+       (format log "+ ~a~%" (step->shell step))
+       (let ((status (runner (destroy-disks-argv devices))))
          (unless (zero? status)
            (disko-error "destroying ~a failed with exit status ~a"
-                        device status))))
+                        (string-join devices ", ") status))))
       (('try argv ...)
        (format log "+ ~a || true~%" (argv->shell argv))
        (runner argv))

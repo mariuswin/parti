@@ -298,8 +298,8 @@
      (test-equal "checks block devices, then destroys each disk"
        (list '("test" "-b" "/dev/disk/by-id/nvme-EXAMPLE_SYSTEM")
              '("test" "-b" "/dev/sdb")
-             (destroy-disk-argv "/dev/disk/by-id/nvme-EXAMPLE_SYSTEM")
-             (destroy-disk-argv "/dev/sdb"))
+             (destroy-disks-argv '("/dev/disk/by-id/nvme-EXAMPLE_SYSTEM"
+                                   "/dev/sdb")))
        commands)))
   (match (run-cli '("destroy" "--yes" "examples/bios-ext4.scm")
                   (lambda (argv) (if (equal? (car argv) "sh") 1 0)))
@@ -310,7 +310,7 @@
     ((status _ _ commands)
      (test-equal "format --destroy succeeds" 0 status)
      (test-equal "destroys before partitioning"
-       (list (destroy-disk-argv "/dev/vda") '("wipefs" "--all" "--force" "/dev/vda"))
+       (list (destroy-disks-argv '("/dev/vda")) '("wipefs" "--all" "--force" "/dev/vda"))
        (list (second commands) (third commands)))))
   (match (run-cli '("run" "--mode" "mount" "examples/bios-ext4.scm"))
     ((status _ _ commands)

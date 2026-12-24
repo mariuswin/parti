@@ -84,8 +84,7 @@
   "Return the plan that tears down whatever currently lives on the disks of
 LAYOUT: mounts, swap, LUKS, LVM, RAID and all signatures."
   (cons '(comment "tear down everything currently on the disks")
-        (map (lambda (d) `(destroy-disk ,(ndisk-device d)))
-             (layout-disks layout))))
+        (list `(destroy-disks ,@(map ndisk-device (layout-disks layout))))))
 
 ;;;
 ;;; Formatting.
@@ -237,7 +236,13 @@ groups and closes LUKS volumes, inner layers first."
                  (run "umount" "--recursive" ,root)))
    (map (lambda (node)
           (if (vg? node)
-              `(run "vgchange" "--activate" "n" ,(vg-name node))
+              ;; Once the LUKS volume below is closed, the volume group is
+              ;; gone and vgchange would fail; parti creates all logical
+              ;; volumes together, so the first one stands for the group.
+              `(if-ok ("test" "-e" ,(string-append
+                                     "/dev/mapper/"
+                                     (lv-dm-name (first (vg-volumes node)))))
+                      (run "vgchange" "--activate" "n" ,(vg-name node)))
               `(if-ok ("test" "-e" ,(string-append "/dev/mapper/"
                                                    (luks-name node)))
                       (run "cryptsetup" "close" ,(luks-name node)))))

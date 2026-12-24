@@ -18,7 +18,7 @@
         };
       });
 
-      checks = forAll (pkgs: {
+      checks = forAll (pkgs: (import ./tests/vm/nixos.nix { inherit pkgs; src = self; }) // {
         default = pkgs.runCommand "parti-check" {
           nativeBuildInputs = [ pkgs.guile pkgs.shellcheck pkgs.gnumake ];
           src = self;

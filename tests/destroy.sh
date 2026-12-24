@@ -196,5 +196,40 @@ udevadm settle
 EOF
 run "empty disk" examples/bios-ext4.scm 0
 
+# 6. Two disks, the second mounted below the first, and an md array spanning
+#    both (lsblk lists it under each member).
+cat > "$STATE/tree" <<'EOF'
+/dev/disk/by-id/nvme-EXAMPLE_SYSTEM disk
+/dev/disk/by-id/nvme-EXAMPLE_SYSTEM-part1 part
+/dev/md0 raid1
+/dev/disk/by-id/nvme-EXAMPLE_SYSTEM-part2 part
+/dev/mapper/cryptroot crypt
+/dev/sdb disk
+/dev/sdb1 part
+/dev/md0 raid1
+/dev/mapper/data-srv lvm
+EOF
+cat > "$STATE/mounts" <<'EOF'
+/dev/mapper/cryptroot /mnt
+/dev/mapper/data-srv /mnt/srv
+EOF
+: > "$STATE/swaps"
+cat > "$work/expected" <<'EOF'
+umount /mnt/srv
+umount /mnt
+dmsetup remove /dev/mapper/data-srv
+mdadm --stop /dev/md0
+wipefs --all --force /dev/sdb1
+wipefs --all --force /dev/sdb
+cryptsetup close cryptroot
+wipefs --all --force /dev/disk/by-id/nvme-EXAMPLE_SYSTEM-part2
+wipefs --all --force /dev/disk/by-id/nvme-EXAMPLE_SYSTEM-part1
+wipefs --all --force /dev/disk/by-id/nvme-EXAMPLE_SYSTEM
+partprobe /dev/disk/by-id/nvme-EXAMPLE_SYSTEM
+partprobe /dev/sdb
+udevadm settle
+EOF
+run "two disks: unmount across disks, shared md array first" examples/two-disks.scm 0
+
 echo "$failures destroy test failure(s)"
 [ "$failures" -eq 0 ]
