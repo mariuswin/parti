@@ -36,8 +36,9 @@ Commands:
   unmount     undo 'mount'
   os-config   print the operating-system fields (bootloader, mapped-devices,
               file-systems, swap-devices) that match DISK-FILE
-  install     destroy, format, mount, then 'guix system init CONFIG-FILE
-              ROOT' (needs --yes)
+  install     destroy, format, mount, copy CONFIG-FILE and DISK-FILE to
+              ROOT/etc/, then 'guix system init ROOT/etc/CONFIG-FILE ROOT'
+              (needs --yes)
 
 Options:
   -m, --mode=MODES   for render and run: comma-separated list of destroy,
@@ -162,6 +163,7 @@ status."
                             (execute
                              (install-plan
                               layout config #:root root
+                              #:disk-file disk-file
                               #:load-path
                               (filter-map (match-lambda
                                             (('load-path . dir) dir)

@@ -24,7 +24,8 @@
          (mount-point "/home")
          (device "/dev/mapper/cryptroot")
          (type "btrfs")
-         (options "subvol=@home,compress=zstd,noatime")
+         (flags '(no-atime))
+         (options "subvol=@home,compress=zstd")
          (dependencies mapped-devices))
         (file-system
          (mount-point "/boot/efi")

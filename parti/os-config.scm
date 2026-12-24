@@ -11,6 +11,7 @@
   #:use-module (parti layout)
   #:use-module ((srfi srfi-1) #:hide (partition))
   #:use-module (ice-9 match)
+  #:use-module (srfi srfi-11)
   #:use-module (ice-9 pretty-print)
   #:use-module (ice-9 format)
   #:export (bootloader-sexp
@@ -82,12 +83,17 @@ they may contain."
 operating system's mapped-devices field."
   (map (match-lambda
          ((mount-point device type options fs)
-          `(file-system
-            (mount-point ,mount-point)
-            (device ,(fs-guix-device fs))
-            (type ,type)
-            ,@(if options `((options ,options)) '())
-            ,@(if (fs-mapped? fs) '((dependencies mapped-devices)) '()))))
+          (let-values (((flags data fields)
+                        (split-mount-options
+                         (if options (string-split options #\,) '()))))
+            `(file-system
+              (mount-point ,mount-point)
+              (device ,(fs-guix-device fs))
+              (type ,type)
+              ,@(if (null? flags) '() `((flags ',flags)))
+              ,@(if (null? data) '() `((options ,(string-join data ","))))
+              ,@fields
+              ,@(if (fs-mapped? fs) '((dependencies mapped-devices)) '())))))
        (mount-entries layout)))
 
 (define (swap-space-sexps layout)

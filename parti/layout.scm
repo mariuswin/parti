@@ -15,6 +15,7 @@
   #:use-module (ice-9 regex)
   #:use-module (rnrs bytevectors)
   #:export (disks->layout
+            split-mount-options
             load-disk-file
             read-disks
 
@@ -563,6 +564,46 @@ being a string or #f, sorted so that parents come before children."
           (length (string-tokenize mp (char-set-complement (char-set #\/))))))
     (stable-sort entries (lambda (a b) (< (depth (car a)) (depth (car b)))))))
 
+;; Guix mounts file systems with mount(2), not mount(8): generic VFS options
+;; are flags in the <file-system> record, and only the rest is passed to the
+;; file system as its option string.
+(define %option->guix-flag
+  '(("ro" . read-only) ("nosuid" . no-suid) ("nodev" . no-dev)
+    ("noexec" . no-exec) ("noatime" . no-atime) ("nodiratime" . no-diratime)
+    ("strictatime" . strict-atime) ("lazytime" . lazy-time)))
+
+;; Kernel or mount(8) defaults: nothing to pass on.
+(define %default-options '("rw" "relatime" "defaults" "auto"))
+
+;; mount(8) options that Guix cannot express.
+(define %unsupported-options
+  '("atime" "diratime" "suid" "dev" "exec" "sync" "async" "dirsync" "mand"
+    "nomand" "user" "users" "nouser" "owner" "group" "silent" "loud"
+    "nolazytime" "nostrictatime" "norelatime" "_netdev" "x-systemd.automount"))
+
+(define (split-mount-options options)
+  "Split OPTIONS, a list of mount(8) option strings, into three values: Guix
+mount flags (symbols), the remaining file-system-specific options, and extra
+<file-system> fields as (FIELD VALUE) lists for nofail and noauto."
+  (let loop ((options options) (flags '()) (rest '()) (fields '()))
+    (match options
+      (() (values (reverse flags) (reverse rest) (reverse fields)))
+      ((o more ...)
+       (cond ((assoc o %option->guix-flag)
+              => (lambda (pair)
+                   (loop more (if (memq (cdr pair) flags) flags
+                                  (cons (cdr pair) flags))
+                         rest fields)))
+             ((member o %default-options) (loop more flags rest fields))
+             ((string=? o "nofail")
+              (loop more flags rest (cons '(mount-may-fail? #t) fields)))
+             ((string=? o "noauto")
+              (loop more flags rest (cons '(mount? #f) fields)))
+             ((or (member o %unsupported-options) (string-prefix? "x-" o))
+              (disko-error "mount option ~s cannot be expressed in a Guix \
+file-system declaration" o))
+             (else (loop more flags (cons o rest) fields)))))))
+
 (define (check-unique what items)
   (let loop ((items items) (seen '()))
     (match items
@@ -575,13 +616,22 @@ being a string or #f, sorted so that parents come before children."
 (define (disks->layout disks)
   "Validate DISKS, a <disk> or a list of them, and return a <layout>."
   (let* ((disks (if (disk? disks) (list disks) disks))
-         (_ (unless (and (list? disks) (pair? disks))
+         (checked (unless (and (list? disks) (pair? disks))
               (disko-error "the disk file must evaluate to a (disk ...) or a \
 non-empty list of them")))
          (layout (make-layout (map disk->ndisk disks))))
     (check-unique "disk" (map ndisk-device (layout-disks layout)))
     (check-unique "disk name" (map ndisk-name (layout-disks layout)))
     (check-unique "mount point" (map car (mount-entries layout)))
+    (for-each (match-lambda
+                ((mount-point _ _ options _)
+                 (when options
+                   (catch 'disko-error
+                     (lambda ()
+                       (split-mount-options (string-split options #\,)))
+                     (lambda (key message)
+                       (disko-error "~a: ~a" mount-point message))))))
+              (mount-entries layout))
     (check-unique "luks-name" (map luks-name (layout-luks-volumes layout)))
     (check-unique "volume group" (map vg-name (layout-volume-groups layout)))
     (check-unique "file system label"

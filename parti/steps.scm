@@ -231,6 +231,10 @@ and enables swap."
   "Return the plan that unmounts ROOT, disables swap, deactivates volume
 groups and closes LUKS volumes, inner layers first."
   (append
+   ;; After 'install' on the Guix installation image, cow-store keeps
+   ;; ROOT/tmp bind-mounted on /tmp and the store redirected to ROOT.
+   (list `(if-ok ("herd" "status" "cow-store")
+                 (run "herd" "stop" "cow-store")))
    (map (lambda (fs) `(try "swapoff" ,(fs-device fs))) (layout-swaps layout))
    (list `(if-ok ("mountpoint" "-q" ,root)
                  (run "umount" "--recursive" ,root)))
@@ -248,21 +252,37 @@ groups and closes LUKS volumes, inner layers first."
                       (run "cryptsetup" "close" ,(luks-name node)))))
         (reverse (layout-open-order layout)))))
 
-(define* (install-plan layout config #:key (root "/mnt") (load-path '()))
-  "Return the plan that destroys, formats and mounts LAYOUT, then runs 'guix system
-init' for the operating system declared in CONFIG, passing each directory
-of LOAD-PATH as '-L'."
-  (append (destroy-plan layout)
-          (format-plan layout)
-          (mount-plan layout #:root root)
-          (list '(comment "install Guix System")
-                ;; On the Guix installation image, store writes must go to the
-                ;; target disk instead of the RAM-backed live store.
-                `(if-ok ("herd" "status" "cow-store")
-                        (run "herd" "start" "cow-store" ,root))
-                `(run "guix" "system" "init"
-                      ,@(append-map (lambda (dir) (list "-L" dir)) load-path)
-                      ,config ,root))))
+(define* (install-plan layout config #:key (root "/mnt") (load-path '())
+                       (disk-file #f))
+  "Return the plan that destroys, formats and mounts LAYOUT, copies CONFIG
+and DISK-FILE to ROOT/etc/, then runs 'guix system init' on that copy of
+CONFIG, passing each directory of LOAD-PATH as '-L'."
+  (let* ((etc (target root "/etc"))
+         (installed-config (string-append etc "/" (basename config))))
+    (when (and disk-file (string=? (basename disk-file) (basename config)))
+      (disko-error "the disk file and the configuration file must have \
+different names (both are copied to ~a)" etc))
+    (append (destroy-plan layout)
+            (format-plan layout)
+            (mount-plan layout #:root root)
+            (list '(comment "install Guix System")
+                  ;; The copies under ROOT/etc are what 'guix system
+                  ;; reconfigure' uses later.  Copy before cow-store: it
+                  ;; bind-mounts ROOT/tmp over /tmp, hiding files there.
+                  `(run "mkdir" "-p" ,etc)
+                  `(run "cp" ,config ,installed-config))
+            (if disk-file
+                (list `(run "cp" ,disk-file
+                            ,(string-append etc "/" (basename disk-file))))
+                '())
+            (list
+             ;; On the Guix installation image, store writes must go to the
+             ;; target disk instead of the RAM-backed live store.
+             `(if-ok ("herd" "status" "cow-store")
+                     (run "herd" "start" "cow-store" ,root))
+             `(run "guix" "system" "init"
+                   ,@(append-map (lambda (dir) (list "-L" dir)) load-path)
+                   ,installed-config ,root)))))
 
 (define* (mode->plan mode layout #:key (root "/mnt"))
   "Return the plan for MODE, a list of symbols among destroy, format, mount

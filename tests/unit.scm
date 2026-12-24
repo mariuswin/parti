@@ -177,6 +177,31 @@
     (test-equal "subvolume mount options" "subvol=@"
       (fourth (first (mount-entries layout))))))
 
+(test-group "guix mount options"
+  (let-values (((flags data fields)
+                (split-mount-options '("noatime" "subvol=@home" "rw" "nodev"
+                                       "compress=zstd" "noatime" "nofail" "ro"))))
+    (test-equal "generic options become flags, once each"
+      '(no-atime no-dev read-only) flags)
+    (test-equal "file system options stay options" '("subvol=@home" "compress=zstd") data)
+    (test-equal "nofail becomes mount-may-fail?" '((mount-may-fail? #t)) fields))
+  (test-disko-error "unsupported generic option" "cannot be expressed"
+    (split-mount-options '("sync")))
+  (test-disko-error "validated with the disk file" "/data: mount option \"user\""
+    (disks->layout (simple-disk (partition (label "d") (size "1G") (type 'ext4)
+                                           (mount-point "/data")
+                                           (mount-options '("user"))))))
+  (test-equal "os-config splits flags and options"
+    '(file-system (mount-point "/home") (device "/dev/mapper/cryptroot")
+                  (type "btrfs") (flags '(no-atime))
+                  (options "subvol=@home,compress=zstd")
+                  (dependencies mapped-devices))
+    (find (lambda (fs) (equal? (cadr fs) '(mount-point "/home")))
+          (file-system-sexps (read-disks "examples/luks-btrfs.scm"))))
+  (test-equal "noauto"
+    '((mount? #f))
+    (let-values (((f d fields) (split-mount-options '("noauto")))) fields)))
+
 ;;; Plans
 
 (test-group "plans"
@@ -340,13 +365,23 @@
        (< (string-contains out "parti_destroy /dev/vda")
           (string-contains out "parted")))
      (test-assert "ends with guix system init"
-       (string-contains out "guix system init config.scm /mnt"))
+       (string-contains out "guix system init /mnt/etc/config.scm /mnt"))
+     (test-assert "copies config and disk file to the target before cow-store"
+       (let ((cp (string-contains out "cp config.scm /mnt/etc/config.scm"))
+             (cp-disk (string-contains out "cp examples/bios-ext4.scm /mnt/etc/bios-ext4.scm"))
+             (cow (string-contains out "herd start cow-store")))
+         (and cp cp-disk cow (< cp cow) (< cp-disk cow))))
      (test-equal "and runs nothing" '() commands)))
   (match (run-cli '("install" "--yes" "--dry-run" "-L" "/src/parti"
                     "examples/bios-ext4.scm" "config.scm"))
     ((status out _ _)
      (test-assert "install passes -L to guix system init"
-       (string-contains out "guix system init -L /src/parti config.scm /mnt"))))
+       (string-contains out "guix system init -L /src/parti /mnt/etc/config.scm /mnt"))))
+  (match (run-cli '("install" "--yes" "--dry-run" "examples/bios-ext4.scm"
+                    "other/bios-ext4.scm"))
+    ((status _ err _)
+     (test-equal "install refuses config and disk file with the same name" 1 status)
+     (test-assert "says so" (string-contains err "different names"))))
   (match (run-cli '("os-config" "examples/bios-ext4.scm"))
     ((status out _ _)
      (test-equal "os-config succeeds" 0 status)
