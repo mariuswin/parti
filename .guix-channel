@@ -1,0 +1,5 @@
+;; parti as a Guix channel: makes (parti guix) available to configurations
+;; built with `guix time-machine` or after `guix pull`, without -L.
+(channel
+ (version 0)
+ (directory "modules"))

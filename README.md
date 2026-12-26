@@ -215,6 +215,21 @@ system is built: `guix system init -L /path/to/parti/modules config.scm
 configuration fails to load, Guix loads every `.scm` file on the load path
 while looking for hints, tests and examples included.)
 `parti install -L DIR` passes `-L DIR` on to `guix system init`.
+
+Or use parti as a channel (the repository has a `.guix-channel` file), so
+`(parti guix)` is found without `-L`, for example in a `channels.scm` for
+`guix time-machine` or `guix pull`:
+
+```scheme
+(cons (channel
+       (name 'parti)
+       (url "https://github.com/mariuswin/parti")
+       (branch "main"))
+      %default-channels)
+```
+
+The channel has no introduction yet, so Guix warns that it cannot
+authenticate it.
 [`examples/system/config.scm`](examples/system/config.scm) is a complete
 example.
 
