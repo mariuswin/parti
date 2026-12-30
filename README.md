@@ -8,7 +8,7 @@
 > warranty (see [LICENSE](LICENSE)).
 
 Parti is [disco](https://github.com/nix-community/disko) for Guix! Declarative disk partitioning for GNU Guix System.
-Schemium, the Guile desktop from mariuswin, uses it in its installer.
+[Schemium](https://schemium.dev), the Guile desktop from mariuswin, uses it in its installer.
 
 Disks of a machine are described in a Scheme file: partition table,
 partitions, LUKS, LVM, file systems, btrfs subvolumes, swap, the EFI system
