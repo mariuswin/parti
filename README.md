@@ -24,11 +24,6 @@ partition. From that one description `parti` will
   (`(parti guix)`),
 - or do all of it and run `guix system init` (`install`).
 
-<p align="center">
-  <img src="docs/img/os-config.png" alt="Two terminals: a disk described in Scheme on the left, the operating-system fields parti prints for it on the right" width="860"><br>
-  <sub>Left the description of a disk (<a href="examples/luks-btrfs.scm">examples/luks-btrfs.scm</a>), right the matching fields for <code>config.scm</code>.</sub>
-</p>
-
 `guix system init` and `guix system reconfigure` never partition a disk, and
 the graphical installer cannot be driven from a file. parti fills that
 gap: you can install Guix System onto an empty disk with nothing typed by hand
