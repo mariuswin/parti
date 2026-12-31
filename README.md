@@ -102,6 +102,13 @@ Write `disk.scm`:
                              (mount-options '("noatime")))))))))))
 ```
 
+This describes the following layout:
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/img/layout-dark.svg">
+  <img src="docs/img/layout-light.svg" width="640" alt="Layers of the disk /dev/nvme0n1 with a GPT partition table. The 512M partition ESP holds a vfat file system mounted at /boot/efi. The 8G partition swap holds swap space. The partition root takes the rest and holds the LUKS volume cryptroot; inside it, a btrfs file system has the subvolumes @root, mounted at /, and @home, mounted at /home.">
+</picture>
+
 Then:
 
 ```sh

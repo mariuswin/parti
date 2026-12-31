@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="296" viewBox="0 0 640 296">
+<title>Disk layout described by the example disk.scm</title>
+<g fill="none" stroke="#1f2328" stroke-width="1.25">
+<rect x="96" y="8" width="542" height="34"/>
+<rect x="96" y="58" width="110" height="34"/>
+<rect x="218" y="58" width="110" height="34"/>
+<rect x="340" y="58" width="298" height="34"/>
+<rect x="340" y="108" width="298" height="34"/>
+<rect x="96" y="158" width="110" height="34"/>
+<rect x="218" y="158" width="110" height="34"/>
+<rect x="340" y="158" width="298" height="34"/>
+<rect x="340" y="208" width="143" height="34"/>
+<rect x="495" y="208" width="143" height="34"/>
+<path d="M151 42V58M273 42V58M489 42V58M489 92V108M489 142V158M151 92V158M273 92V158M411.5 192V208M566.5 192V208M151 192V264M411.5 242V264M566.5 242V264"/>
+</g>
+<g fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="14" text-anchor="middle">
+<text x="367" y="30">/dev/nvme0n1, GPT</text>
+<text x="151" y="80">ESP, 512M</text>
+<text x="273" y="80">swap, 8G</text>
+<text x="489" y="80">root, remaining space</text>
+<text x="489" y="130">cryptroot</text>
+<text x="151" y="180">vfat</text>
+<text x="273" y="180">swap</text>
+<text x="489" y="180">btrfs</text>
+<text x="411.5" y="230">@root</text>
+<text x="566.5" y="230">@home</text>
+<text x="151" y="282">/boot/efi</text>
+<text x="411.5" y="282">/</text>
+<text x="566.5" y="282">/home</text>
+</g>
+<g fill="#59636e" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="13">
+<text x="0" y="30">disk</text>
+<text x="0" y="80">partition</text>
+<text x="0" y="130">LUKS</text>
+<text x="0" y="180">file system</text>
+<text x="0" y="230">subvolume</text>
+<text x="0" y="282">mounted at</text>
+</g>
+</svg>
